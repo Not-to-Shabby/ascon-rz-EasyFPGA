@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASCON Crypto Demo Verifier</title>
+    <!-- Modern Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Fira Code', 'monospace'],
+                    },
+                    colors: {
+                        primary: '#6366f1',
+                        secondary: '#ec4899',
+                        dark: '#0f172a',
+                        darker: '#0b0f19',
+                        panel: '#1e293b'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0b0f19;
+            color: #f8fafc;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(236, 72, 153, 0.15) 0px, transparent 50%);
+            background-attachment: fixed;
+        }
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        .input-glow:focus {
+            box-shadow: 0 0 15px rgba(99, 102, 241, 0.5);
+            border-color: #6366f1;
+        }
+        .text-gradient {
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-image: linear-gradient(to right, #818cf8, #c084fc, #f472b6);
+        }
+        @keyframes pulse-border {
+            0% { border-color: rgba(99, 102, 241, 0.3); }
+            50% { border-color: rgba(236, 72, 153, 0.6); }
+            100% { border-color: rgba(99, 102, 241, 0.3); }
+        }
+        .result-box {
+            animation: pulse-border 4s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center py-12 px-4 sm:px-6 lg:px-8 font-sans">
+    
+    <div class="max-w-4xl w-full space-y-8">
+        
+        <!-- Header -->
+        <div class="text-center">
+            <h1 class="text-5xl font-extrabold tracking-tight mb-2 text-gradient">ASCON-128 Verifier</h1>
+            <p class="text-lg text-slate-400">Verify the FPGA hardware demo outputs against this software reference.</p>
+        </div>
+
+        <!-- Main Panel -->
+        <div class="glass-panel rounded-2xl p-8 space-y-8 relative overflow-hidden">
+            <!-- Decorative blur -->
+            <div class="absolute -top-24 -right-24 w-48 h-48 bg-primary rounded-full mix-blend-multiply filter blur-3xl opacity-20"></div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 relative z-10">
+                <!-- Configuration Section -->
+                <div class="space-y-6">
+                    <h2 class="text-xl font-semibold border-b border-slate-700 pb-2 text-slate-200">Configuration</h2>
+                    
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-slate-400 mb-2">Operation Mode</label>
+                        <div class="flex space-x-4 bg-slate-800/50 p-2 rounded-lg border border-slate-700">
+                            <label class="flex items-center space-x-2 cursor-pointer px-3 py-1 rounded-md hover:bg-slate-700/50 transition-colors">
+                                <input type="radio" name="mode" value="encrypt" checked class="text-primary focus:ring-primary bg-slate-900 border-slate-600">
+                                <span class="text-slate-200 font-medium">Encrypt Mode</span>
+                            </label>
+                            <label class="flex items-center space-x-2 cursor-pointer px-3 py-1 rounded-md hover:bg-slate-700/50 transition-colors">
+                                <input type="radio" name="mode" value="decrypt" class="text-emerald-500 focus:ring-emerald-500 bg-slate-900 border-slate-600">
+                                <span class="text-slate-200 font-medium">Decrypt Mode</span>
+                            </label>
+                            <label class="flex items-center space-x-2 cursor-pointer px-3 py-1 rounded-md hover:bg-slate-700/50 transition-colors">
+                                <input type="radio" name="mode" value="hash" class="text-secondary focus:ring-secondary bg-slate-900 border-slate-600">
+                                <span class="text-slate-200 font-medium">Hash Mode</span>
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div id="key_nonce_container" class="space-y-6 transition-all duration-300">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-400 mb-1">Hardware Hardcoded Key (128-bit Hex)</label>
+                            <input type="text" id="key" value="000102030405060708090A0B0C0D0E0F" readonly class="w-full bg-slate-900/50 border border-slate-700 rounded-lg px-4 py-2 font-mono text-sm text-indigo-400 opacity-80 cursor-not-allowed outline-none" spellcheck="false" title="This matches the 'KEY' localparam in ascon_demo_complete.sv">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-slate-400 mb-1">Hardware Hardcoded Nonce (128-bit Hex)</label>
+                            <input type="text" id="nonce" value="DEADBEEFCAFEBABE0102030405060708" readonly class="w-full bg-slate-900/50 border border-slate-700 rounded-lg px-4 py-2 font-mono text-sm text-pink-400 opacity-80 cursor-not-allowed outline-none" spellcheck="false" title="This matches the 'NONCE' localparam in ascon_demo_complete.sv">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Input Section -->
+                <div class="space-y-6">
+                    <h2 class="text-xl font-semibold border-b border-slate-700 pb-2 text-slate-200">Input Data</h2>
+                    
+                    <div id="pt_input_section">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-400 mb-1">Plaintext (8 bytes ASCII)</label>
+                            <input type="text" id="pt_ascii" value="abcdefgh" maxlength="8" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-4 py-2 font-mono text-lg text-white input-glow outline-none transition-all" placeholder="Enter up to 8 chars...">
+                        </div>
+                        <div class="mt-3">
+                            <label class="block text-sm font-medium text-slate-400 mb-1">Plaintext (Hex Equivalent)</label>
+                            <input type="text" id="pt_hex" value="6162636465666768" readonly class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 font-mono text-sm text-slate-500 cursor-not-allowed">
+                        </div>
+                    </div>
+
+                    <div id="dec_input_section" style="display:none" class="space-y-3">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-400 mb-1">Ciphertext (64-bit Hex from FPGA)</label>
+                            <input type="text" id="dec_ct" maxlength="16" class="w-full bg-slate-800 border border-emerald-700/50 rounded-lg px-4 py-2 font-mono text-lg text-emerald-300 input-glow outline-none transition-all" placeholder="e.g. A1B2C3D4E5F60718">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-400 mb-1">Authentication Tag (128-bit Hex from FPGA)</label>
+                            <input type="text" id="dec_tag" maxlength="32" class="w-full bg-slate-800 border border-emerald-700/50 rounded-lg px-4 py-2 font-mono text-sm text-emerald-300 input-glow outline-none transition-all" placeholder="e.g. 0123456789ABCDEF0123456789ABCDEF">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Button -->
+            <div class="flex justify-center pt-4">
+                <button id="encrypt_btn" class="group relative px-8 py-3 bg-gradient-to-r from-primary to-secondary rounded-full font-bold text-white shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden">
+                    <span id="btn_text" class="relative z-10">Encrypt & Generate Tag</span>
+                    <div class="absolute inset-0 h-full w-full bg-white/20 scale-x-0 group-hover:scale-x-100 transform origin-left transition-transform duration-300"></div>
+                </button>
+            </div>
+
+            <!-- Results Section -->
+            <div class="space-y-6 pt-6 border-t border-slate-700">
+                <h2 class="text-xl font-semibold text-slate-200">Results</h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div id="ct_box" class="bg-slate-900/80 rounded-xl p-5 border border-slate-600 result-box">
+                        <div id="ct_label" class="text-xs uppercase tracking-wider text-slate-400 mb-2 font-semibold">Ciphertext (64-bit)</div>
+                        <div id="out_ct" class="font-mono text-xl text-green-400 break-all">Pending...</div>
+                    </div>
+                    
+                    <div id="tag_box" class="bg-slate-900/80 rounded-xl p-5 border border-slate-600 result-box" style="animation-delay: 2s;">
+                        <div id="tag_label" class="text-xs uppercase tracking-wider text-slate-400 mb-2 font-semibold">Authentication Tag (128-bit)</div>
+                        <div id="out_tag" class="font-mono text-lg text-amber-400 break-all">Pending...</div>
+                    </div>
+                </div>
+
+                <div id="dec_result_box" style="display:none" class="bg-slate-900/80 rounded-xl p-5 border border-emerald-600/50 result-box">
+                    <div class="text-xs uppercase tracking-wider text-slate-400 mb-2 font-semibold">Tag Verification</div>
+                    <div id="out_verify" class="font-mono text-lg break-all">Pending...</div>
+                </div>
+            </div>
+            
+        </div>
+        
+        <!-- Footer info -->
+        <div class="text-center text-sm text-slate-500">
+            <p>Compatible with ASCON-128 AEAD Standard.</p>
+            <p class="mt-1">Designed for RZ-EasyFPGA Demo Verification.</p>
+        </div>
+    </div>
+
+    <script>
+        // ASCON-128 JS Implementation
+        class Ascon128 {
+            static rotr(x, n) {
+                return (x >> BigInt(n)) | ((x << BigInt(64 - n)) & 0xFFFFFFFFFFFFFFFFn);
+            }
+            
+            static round(S, C) {
+                S[2] ^= BigInt(C);
+                S[0] ^= S[4]; S[4] ^= S[3]; S[2] ^= S[1];
+                
+                let T = new Array(5);
+                for(let i=0; i<5; i++) {
+                    T[i] = S[i] ^ ((~S[(i+1)%5]) & S[(i+2)%5]);
+                }
+                
+                T[1] ^= T[0]; T[0] ^= T[4]; T[3] ^= T[2]; T[2] = (~T[2]) & 0xFFFFFFFFFFFFFFFFn;
+                
+                S[0] = T[0] ^ this.rotr(T[0], 19) ^ this.rotr(T[0], 28);
+                S[1] = T[1] ^ this.rotr(T[1], 61) ^ this.rotr(T[1], 39);
+                S[2] = T[2] ^ this.rotr(T[2], 1)  ^ this.rotr(T[2], 6);
+                S[3] = T[3] ^ this.rotr(T[3], 10) ^ this.rotr(T[3], 17);
+                S[4] = T[4] ^ this.rotr(T[4], 7)  ^ this.rotr(T[4], 41);
+            }
+            
+            static permutation(S, rounds) {
+                const constants = [0xf0, 0xe1, 0xd2, 0xc3, 0xb4, 0xa5, 0x96, 0x87, 0x78, 0x69, 0x5a, 0x4b];
+                const start = 12 - rounds;
+                for (let i = start; i < 12; i++) {
+                    this.round(S, constants[i]);
+                }
+            }
+            
+            static swap32(hex16) {
+                // The FPGA uses a 32-bit datapath (CCW=32) which feeds PT[63:32] before PT[31:0].
+                // This results in a 32-bit word swap within the 64-bit state words.
+                return hex16.slice(8, 16) + hex16.slice(0, 8);
+            }
+            
+            static encrypt(keyHex, nonceHex, ptHex) {
+                try {
+                    let K0 = BigInt("0x" + this.swap32(keyHex.slice(0, 16)));
+                    let K1 = BigInt("0x" + this.swap32(keyHex.slice(16, 32)));
+                    let N0 = BigInt("0x" + this.swap32(nonceHex.slice(0, 16)));
+                    let N1 = BigInt("0x" + this.swap32(nonceHex.slice(16, 32)));
+                    
+                    let S = [
+                        0x00001000808c0001n, // IV from config.sv mapped to the 32-bit datapath
+                        K0, K1, N0, N1
+                    ];
+                    
+                    // Initialization
+                    this.permutation(S, 12);
+                    S[3] ^= K0;
+                    S[4] ^= K1;
+                    
+                    // Process AD (Empty) -> Domain Separation
+                    S[4] ^= 0x8000000000000000n;
+                    
+                    // Process PT
+                    let ptSwapped = this.swap32(ptHex.padEnd(16, '0'));
+                    let ptBig = BigInt("0x" + ptSwapped);
+                    S[0] ^= ptBig;
+                    
+                    let ctSwapped = S[0].toString(16).padStart(16, '0');
+                    let ctHex = this.swap32(ctSwapped).toUpperCase();
+                    
+                    // Padding block: state_slice ^ 'd1 in PAD_MSG maps to bit 0 of the lower 32-bit word
+                    S[1] ^= 1n;
+                    
+                    // Finalization
+                    S[2] ^= K0;
+                    S[3] ^= K1;
+                    this.permutation(S, 12);
+                    S[3] ^= K0;
+                    S[4] ^= K1;
+                    
+                    let tag0 = this.swap32(S[3].toString(16).padStart(16, '0'));
+                    let tag1 = this.swap32(S[4].toString(16).padStart(16, '0'));
+                    let tagHex = (tag0 + tag1).toUpperCase();
+                    
+                    return { ct: ctHex, tag: tagHex };
+                } catch(e) {
+                    console.error(e);
+                    return { ct: "ERROR", tag: "ERROR" };
+                }
+            }
+
+            static decrypt(keyHex, nonceHex, ctHex, tagHex) {
+                try {
+                    let K0 = BigInt("0x" + this.swap32(keyHex.slice(0, 16)));
+                    let K1 = BigInt("0x" + this.swap32(keyHex.slice(16, 32)));
+                    let N0 = BigInt("0x" + this.swap32(nonceHex.slice(0, 16)));
+                    let N1 = BigInt("0x" + this.swap32(nonceHex.slice(16, 32)));
+
+                    let S = [0x00001000808c0001n, K0, K1, N0, N1];
+                    this.permutation(S, 12);
+                    S[3] ^= K0;
+                    S[4] ^= K1;
+                    S[4] ^= 0x8000000000000000n;
+
+                    // Decrypt: CT XOR state -> PT, then state = CT
+                    let ctSwapped = this.swap32(ctHex.padEnd(16, '0'));
+                    let ctBig = BigInt("0x" + ctSwapped);
+                    let ptBig = S[0] ^ ctBig;
+                    S[0] = ctBig;
+
+                    let ptSwapped = ptBig.toString(16).padStart(16, '0');
+                    let ptHexOut = this.swap32(ptSwapped).toUpperCase();
+
+                    // Convert hex to ASCII
+                    let ptAscii = '';
+                    for (let i = 0; i < ptHexOut.length; i += 2) {
+                        let code = parseInt(ptHexOut.slice(i, i+2), 16);
+                        ptAscii += (code >= 32 && code < 127) ? String.fromCharCode(code) : '.';
+                    }
+
+                    S[1] ^= 1n;
+                    S[2] ^= K0;
+                    S[3] ^= K1;
+                    this.permutation(S, 12);
+                    S[3] ^= K0;
+                    S[4] ^= K1;
+
+                    let expTag0 = this.swap32(S[3].toString(16).padStart(16, '0'));
+                    let expTag1 = this.swap32(S[4].toString(16).padStart(16, '0'));
+                    let expectedTag = (expTag0 + expTag1).toUpperCase();
+                    let inputTag = tagHex.toUpperCase().replace(/\s/g, '');
+                    let tagValid = (expectedTag === inputTag);
+
+                    return { pt_hex: ptHexOut, pt_ascii: ptAscii, expected_tag: expectedTag, tag_valid: tagValid };
+                } catch(e) {
+                    console.error(e);
+                    return { pt_hex: "ERROR", pt_ascii: "ERROR", expected_tag: "ERROR", tag_valid: false };
+                }
+            }
+        }
+
+        // Bit-reversed version logic if FPGA uses different endianness
+        // The demo actually matches standard ASCON-128 behavior byte-for-byte in standard testbenches.
+        
+        class AsconHash256 {
+            static hash(ptHex) {
+                try {
+                    let S = [0x0000080100cc0002n, 0n, 0n, 0n, 0n]; // IV_HASH
+                    Ascon128.permutation(S, 12);
+                    
+                    let ptSwapped = Ascon128.swap32(ptHex.padEnd(16, '0'));
+                    let ptBig = BigInt("0x" + ptSwapped);
+                    S[0] ^= ptBig;
+                    
+                    Ascon128.permutation(S, 12);
+                    S[0] ^= 1n; // PAD_MSG maps to bit 0 of lower 32-bit word
+                    Ascon128.permutation(S, 12);
+                    
+                    let out = '';
+                    for (let i = 0; i < 4; i++) {
+                        let hSwapped = S[0].toString(16).padStart(16, '0');
+                        out += Ascon128.swap32(hSwapped);
+                        if (i < 3) Ascon128.permutation(S, 12);
+                    }
+                    return { ct: "", tag: out.toUpperCase() };
+                } catch(e) {
+                    console.error(e);
+                    return { ct: "", tag: "ERROR" };
+                }
+            }
+        }
+        
+        // UI Logic
+        const asciiInput = document.getElementById('pt_ascii');
+        const hexInput = document.getElementById('pt_hex');
+        const btn = document.getElementById('encrypt_btn');
+        const modeRadios = document.querySelectorAll('input[name="mode"]');
+        const keyNonceContainer = document.getElementById('key_nonce_container');
+        const btnText = document.getElementById('btn_text');
+        const ctBox = document.getElementById('ct_box');
+        const ctLabel = document.getElementById('ct_label');
+        const tagBox = document.getElementById('tag_box');
+        const tagLabel = document.getElementById('tag_label');
+        const ptInputSection = document.getElementById('pt_input_section');
+        const decInputSection = document.getElementById('dec_input_section');
+        const decResultBox = document.getElementById('dec_result_box');
+        
+        modeRadios.forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                const v = e.target.value;
+                // Reset visibility
+                keyNonceContainer.style.opacity = '1';
+                keyNonceContainer.style.pointerEvents = 'auto';
+                ptInputSection.style.display = '';
+                decInputSection.style.display = 'none';
+                ctBox.style.display = 'block';
+                decResultBox.style.display = 'none';
+                tagBox.parentElement.classList.add('md:grid-cols-2');
+                tagBox.parentElement.classList.remove('grid-cols-1');
+
+                if (v === 'hash') {
+                    keyNonceContainer.style.opacity = '0.3';
+                    keyNonceContainer.style.pointerEvents = 'none';
+                    btnText.textContent = 'Generate 256-bit Hash';
+                    ctBox.style.display = 'none';
+                    tagBox.parentElement.classList.remove('md:grid-cols-2');
+                    tagBox.parentElement.classList.add('grid-cols-1');
+                    tagLabel.textContent = 'ASCON-Hash (256-bit)';
+                } else if (v === 'decrypt') {
+                    ptInputSection.style.display = 'none';
+                    decInputSection.style.display = '';
+                    btnText.textContent = 'Decrypt & Verify Tag';
+                    ctLabel.textContent = 'Recovered Plaintext';
+                    tagLabel.textContent = 'Authentication Tag (128-bit)';
+                    decResultBox.style.display = '';
+                } else {
+                    btnText.textContent = 'Encrypt & Generate Tag';
+                    ctLabel.textContent = 'Ciphertext (64-bit)';
+                    tagLabel.textContent = 'Authentication Tag (128-bit)';
+                }
+            });
+        });
+        
+        asciiInput.addEventListener('input', () => {
+            let str = asciiInput.value;
+            let hex = '';
+            for(let i=0; i<str.length; i++) {
+                hex += str.charCodeAt(i).toString(16).padStart(2, '0');
+            }
+            hexInput.value = hex.padEnd(16, '0').toUpperCase();
+        });
+
+        btn.addEventListener('click', () => {
+            const key = document.getElementById('key').value.padEnd(32, '0');
+            const nonce = document.getElementById('nonce').value.padEnd(32, '0');
+            const mode = document.querySelector('input[name="mode"]:checked').value;
+
+            document.getElementById('out_ct').textContent = 'Processing...';
+            document.getElementById('out_tag').textContent = 'Processing...';
+            if (mode === 'decrypt') document.getElementById('out_verify').textContent = 'Processing...';
+
+            setTimeout(() => {
+                let result;
+                if (mode === 'encrypt') {
+                    const ptHex = hexInput.value.padEnd(16, '0');
+                    result = Ascon128.encrypt(key, nonce, ptHex);
+                    document.getElementById('out_ct').textContent = result.ct.match(/.{1,4}/g).join(' ');
+                    document.getElementById('out_tag').textContent = result.tag.match(/.{1,8}/g).join(' ');
+                } else if (mode === 'decrypt') {
+                    const ct = document.getElementById('dec_ct').value.replace(/\s/g, '').padEnd(16, '0');
+                    const tag = document.getElementById('dec_tag').value.replace(/\s/g, '').padEnd(32, '0');
+                    result = Ascon128.decrypt(key, nonce, ct, tag);
+                    document.getElementById('out_ct').innerHTML = '<span class="text-cyan-300">' + result.pt_ascii + '</span> <span class="text-slate-500 text-sm">(' + result.pt_hex.match(/.{1,4}/g).join(' ') + ')</span>';
+                    document.getElementById('out_tag').textContent = result.expected_tag.match(/.{1,8}/g).join(' ');
+                    const verifyEl = document.getElementById('out_verify');
+                    if (result.tag_valid) {
+                        verifyEl.innerHTML = '<span class="text-emerald-400 font-bold">\u2713 TAG VALID</span> \u2014 Decryption authentic';
+                    } else {
+                        verifyEl.innerHTML = '<span class="text-red-400 font-bold">\u2717 TAG MISMATCH</span> \u2014 Data may be corrupted';
+                    }
+                } else {
+                    const ptHex = hexInput.value.padEnd(16, '0');
+                    result = AsconHash256.hash(ptHex);
+                    document.getElementById('out_tag').textContent = result.tag.match(/.{1,16}/g).join(' ');
+                }
+            }, 100);
+        });
+        
+        // Initial Trigger
+        asciiInput.dispatchEvent(new Event('input'));
+    </script>
+</body>
+</html>

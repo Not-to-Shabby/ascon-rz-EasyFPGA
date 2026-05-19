@@ -1,0 +1,10 @@
+db
+incremental_db
+output_files
+simulation
+*_inst*
+*.bak*
+*temp*
+.qsys*
+*.qws
+
